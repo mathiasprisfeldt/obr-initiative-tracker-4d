@@ -37,6 +37,8 @@ export type {
     TrackerState,
 } from "./tracker-domain";
 
+import { getAdjacentTurn } from "./tracker-turn";
+
 const TRACKER_STATE_KEY = "tracker";
 
 export interface TrackerStore {
@@ -480,53 +482,14 @@ export function TrackerStoreProvider({ children }: { children: React.ReactNode }
     return <context.Provider value={value}>{children}</context.Provider>;
 
     function changeTurn(direction: -1 | 1) {
-        const current = getCurrentState();
-        const characters = current.characters.filter(
-            (character) => character.properties.name.trim() && isCharacterInEncounter(character),
-        );
-        if (!characters.length) return;
-        const canTakeTurn = (character: Character) =>
-            character.properties.isPlayerCharacter ||
-            !(character.properties.maxHealth > 0 && character.properties.health <= 0);
-        if (!characters.some(canTakeTurn)) return;
-
-        const index = characters.findIndex((character) => character.id === current.currentCharacterId);
-        if (index < 0) {
-            const nextCharacter = direction === 1
-                ? characters.find(canTakeTurn)
-                : [...characters].reverse().find(canTakeTurn);
-            if (!nextCharacter) return;
-            dispatch({
-                ...eventBase(),
-                type: "turn-changed",
-                characterId: nextCharacter.id,
-                characterName: nextCharacter.properties.name,
-                round: current.round,
-            });
-            return;
-        }
-
-        let nextIndex = index;
-        let round = current.round;
-        for (let attempts = 0; attempts < characters.length; attempts += 1) {
-            nextIndex += direction;
-            if (nextIndex >= characters.length) {
-                nextIndex = 0;
-                round += 1;
-            } else if (nextIndex < 0) {
-                if (round === 1) return;
-                nextIndex = characters.length - 1;
-                round -= 1;
-            }
-            if (canTakeTurn(characters[nextIndex])) break;
-        }
-        if (!canTakeTurn(characters[nextIndex])) return;
+        const next = getAdjacentTurn(getCurrentState(), direction);
+        if (!next) return;
         dispatch({
             ...eventBase(),
             type: "turn-changed",
-            characterId: characters[nextIndex].id,
-            characterName: characters[nextIndex].properties.name,
-            round,
+            characterId: next.character.id,
+            characterName: next.character.properties.name,
+            round: next.round,
         });
     }
 }

@@ -324,11 +324,9 @@ export function reduceTrackerEvent(state: TrackerState, event: TrackerEvent): Tr
             return {
                 ...state,
                 characters: ensureDraftCharacter(characters, event.newDraftCharacterId),
-                currentCharacterId:
-                    state.currentCharacterId === event.character.id &&
-                    event.character.properties.isInEncounter === false
-                        ? undefined
-                        : state.currentCharacterId,
+                // Keep the turn position when hiding the active character so
+                // navigation can continue from its place in initiative order.
+                currentCharacterId: state.currentCharacterId,
             };
         }
         case "character-deleted":

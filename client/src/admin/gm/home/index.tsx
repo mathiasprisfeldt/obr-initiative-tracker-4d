@@ -141,6 +141,24 @@ function Content({ trackerStore }: { trackerStore: TrackerStore }) {
     } = trackerStore;
     const [layoutDialogOpen, setLayoutDialogOpen] = useState(false);
     const [activityLogOpen, setActivityLogOpen] = useState(false);
+    const [actingCharacterId, setActingCharacterId] = useState("");
+    useEffect(() => {
+        setActingCharacterId("");
+    }, [state.activeEncounter?.id, state.currentCharacterId, state.round]);
+    useEffect(() => {
+        if (
+            actingCharacterId &&
+            !state.characters.some(
+                (character) =>
+                    character.id === actingCharacterId &&
+                    character.properties.name.trim() &&
+                    isCharacterInEncounter(character),
+            )
+        ) {
+            setActingCharacterId("");
+        }
+    }, [actingCharacterId, state.characters]);
+    const sourceId = actingCharacterId || undefined;
     const currentSession = state.sessions.find(
         (session) => session.id === state.activeEncounter?.sessionId,
     ) ?? state.sessions.find(
@@ -282,6 +300,19 @@ function Content({ trackerStore }: { trackerStore: TrackerStore }) {
                         <CharacterRow
                             key={character.id}
                             hasTurn={inEncounter && character.id === state.currentCharacterId}
+                            isActing={
+                                state.hasEncounterStarted &&
+                                inEncounter &&
+                                character.id === (sourceId ?? state.currentCharacterId)
+                            }
+                            isTemporaryActor={character.id === actingCharacterId}
+                            onActingToggle={() =>
+                                setActingCharacterId((current) =>
+                                    current === character.id || character.id === state.currentCharacterId
+                                        ? ""
+                                        : character.id,
+                                )
+                            }
                             combatTrackingEnabled={state.hasEncounterStarted && inEncounter}
                             inEncounter={inEncounter}
                             character={character}
@@ -340,6 +371,7 @@ function Content({ trackerStore }: { trackerStore: TrackerStore }) {
                                         character.id,
                                         delta > 0 ? "healing" : "damage",
                                         Math.abs(delta),
+                                        sourceId,
                                     );
                                 } else {
                                     updateCharacter(character.id, {
@@ -355,13 +387,13 @@ function Content({ trackerStore }: { trackerStore: TrackerStore }) {
                                 })
                             }
                             onDamageTaken={(amount) =>
-                                recordCombat(character.id, "damage", amount)
+                                recordCombat(character.id, "damage", amount, sourceId)
                             }
-                            onKillingBlow={() => recordKillingBlow(character.id)}
+                            onKillingBlow={() => recordKillingBlow(character.id, sourceId)}
                             onHealingReceived={(amount) =>
-                                recordCombat(character.id, "healing", amount)
+                                recordCombat(character.id, "healing", amount, sourceId)
                             }
-                            onRevive={() => recordRevival(character.id)}
+                            onRevive={() => recordRevival(character.id, sourceId)}
                             onPortraitImageChange={(portraitImageId) =>
                                 updateCharacter(character.id, {
                                     ...character.properties,

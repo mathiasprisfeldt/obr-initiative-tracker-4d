@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from "react";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import {
     Circle,
+    RadioButtonChecked,
     Delete,
     Favorite,
     LocalFireDepartment,
@@ -36,6 +37,9 @@ import { DND_CONDITIONS } from "../../../tracker/conditions";
 
 interface Props {
     hasTurn: boolean;
+    isActing: boolean;
+    isTemporaryActor: boolean;
+    onActingToggle: () => void;
     combatTrackingEnabled: boolean;
     character: Character;
     inEncounter?: boolean;
@@ -60,6 +64,9 @@ interface Props {
 
 export default function CharacterRow({
     hasTurn,
+    isActing,
+    isTemporaryActor,
+    onActingToggle,
     combatTrackingEnabled,
     character,
     inEncounter = true,
@@ -92,7 +99,6 @@ export default function CharacterRow({
 
     const [contextMenu, setContextMenu] = useState<null | HTMLElement>(null);
     const isContextMenuOpen = Boolean(contextMenu);
-    const [deleteHovered, setDeleteHovered] = useState(false);
     const [conditionsAnchor, setConditionsAnchor] = useState<HTMLElement | null>(null);
     const [conditionInput, setConditionInput] = useState("");
     const [notesDialogOpen, setNotesDialogOpen] = useState(false);
@@ -102,6 +108,11 @@ export default function CharacterRow({
         character.properties.isPlayerCharacter && onEncounterParticipationToggle,
     );
     const turnColor = isDraft || !inEncounter ? "disabled" : hasTurn ? "success" : "warning";
+    const actorLabel = isTemporaryActor
+        ? `${character.properties.name} is acting out of turn. Click to return to the turn character.`
+        : hasTurn
+          ? `${character.properties.name}'s turn. Click to use the turn character.`
+          : `Act as ${character.properties.name} without changing the turn`;
     const conditions = character.properties.conditions ?? [];
     const hasNotes = notes.trim() !== "";
     const optionsTooltip = conditions.join(", ");
@@ -172,25 +183,14 @@ export default function CharacterRow({
         >
             <IconButton
                 size="small"
-                disabled={isDraft}
-                aria-label={
-                    togglesEncounterParticipation
-                        ? `${inEncounter ? "Remove" : "Add"} ${character.properties.name} ${
-                              inEncounter ? "from" : "to"
-                          } encounter`
-                        : `Delete ${character.properties.name}`
-                }
-                onMouseEnter={() => {
-                    if (!togglesEncounterParticipation) setDeleteHovered(true);
-                }}
-                onMouseLeave={() => setDeleteHovered(false)}
-                onClick={
-                    togglesEncounterParticipation ? onEncounterParticipationToggle : onDelete
-                }
+                disabled={isDraft || !combatTrackingEnabled}
+                aria-label={actorLabel}
+                aria-pressed={isActing}
+                onClick={onActingToggle}
                 sx={{ width: 24, height: 24, p: 0 }}
             >
-                {deleteHovered && !isDraft && !togglesEncounterParticipation ? (
-                    <Delete fontSize="small" color="error" />
+                {isTemporaryActor ? (
+                    <RadioButtonChecked fontSize="small" color="secondary" />
                 ) : (
                     <Circle fontSize="small" color={turnColor} />
                 )}
@@ -413,6 +413,28 @@ export default function CharacterRow({
                     },
                 }}
             >
+                {togglesEncounterParticipation && (
+                    <MenuItem
+                        onClick={() => {
+                            onEncounterParticipationToggle?.();
+                            setContextMenu(null);
+                        }}
+                    >
+                        <ListItemIcon><PersonAddAlt1 /></ListItemIcon>
+                        <ListItemText primary={inEncounter ? "Remove from encounter" : "Add to encounter"} />
+                    </MenuItem>
+                )}
+                {!togglesEncounterParticipation && onDelete && (
+                    <MenuItem
+                        onClick={() => {
+                            onDelete();
+                            setContextMenu(null);
+                        }}
+                    >
+                        <ListItemIcon><Delete color="error" /></ListItemIcon>
+                        <ListItemText primary="Delete character" />
+                    </MenuItem>
+                )}
                 <MenuItem
                     onClick={() => {
                         onPlayerCharacterChange?.(!character.properties.isPlayerCharacter);

@@ -65,9 +65,9 @@ export interface TrackerStore {
     renameSession(sessionId: string, name: string): void;
     endSession(sessionId: string): void;
     deleteSession(sessionId: string): void;
-    recordCombat(targetId: string, type: "damage" | "healing", amount: number): void;
-    recordRevival(targetId: string): void;
-    recordKillingBlow(targetId: string): void;
+    recordCombat(targetId: string, type: "damage" | "healing", amount: number, sourceId?: string): void;
+    recordRevival(targetId: string, sourceId?: string): void;
+    recordKillingBlow(targetId: string, sourceId?: string): void;
     replaceDocument(document: TrackerDocument): void;
     undo(): void;
     redo(): void;
@@ -182,6 +182,7 @@ export function TrackerStoreProvider({ children }: { children: React.ReactNode }
         targetId: string,
         type: "damage" | "healing",
         amount: number,
+        sourceId?: string,
         forcedResult?: "killing-blow" | "revival",
     ) => {
         const current = deriveTrackerState(documentRef.current);
@@ -202,8 +203,12 @@ export function TrackerStoreProvider({ children }: { children: React.ReactNode }
         }
         const source = current.characters.find(
             (character) =>
-                character.id === current.currentCharacterId && isCharacterInEncounter(character),
+                character.id === (sourceId ?? current.currentCharacterId) &&
+                character.properties.name.trim() &&
+                isCharacterInEncounter(character),
         );
+        // An explicit actor must still belong to this encounter when the action is recorded.
+        if (sourceId !== undefined && !source) return;
         const combatEvent: CombatEvent = {
             id: crypto.randomUUID(),
             type,
@@ -460,8 +465,8 @@ export function TrackerStoreProvider({ children }: { children: React.ReactNode }
             });
         },
         recordCombat,
-        recordRevival: (targetId) => recordCombat(targetId, "healing", 0, "revival"),
-        recordKillingBlow: (targetId) => recordCombat(targetId, "damage", 0, "killing-blow"),
+        recordRevival: (targetId, sourceId) => recordCombat(targetId, "healing", 0, sourceId, "revival"),
+        recordKillingBlow: (targetId, sourceId) => recordCombat(targetId, "damage", 0, sourceId, "killing-blow"),
         replaceDocument: (nextDocument) =>
             updateLocalDocument(() => normalizeTrackerDocument(nextDocument)),
         undo: () =>
